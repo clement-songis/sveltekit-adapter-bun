@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { bundleRuntime, isHidden } from '@sveltejs/adapter-server';
+import { dev_plugin, emulated_platform } from './dev.js';
 
 // bounds open file handles while every asset hashes concurrently
 const MAX_OPEN_FILES = 64;
@@ -61,6 +62,7 @@ export default function (opts = {}) {
 		envPrefix = '',
 		precompress = false,
 		serverOptions = {},
+		websocket = {},
 		buildOptions = {}
 	} = opts;
 	const embed = !!buildOptions.compile;
@@ -102,6 +104,7 @@ export default function (opts = {}) {
 					`export const env_prefix = ${JSON.stringify(envPrefix)};`,
 					`export const origin = ${JSON.stringify(builder.config.paths.origin)};`,
 					`export const server_options = ${JSON.stringify(serverOptions)};`,
+					`export const websocket_options = ${JSON.stringify(websocket)};`,
 					...(await create_assets({ builder, out, embed, precompress: precompress && !embed }))
 				].join('\n')
 			);
@@ -156,6 +159,11 @@ export default function (opts = {}) {
 			instrumentation: () => true
 		},
 
+		emulate() {
+			// SvelteKit's types require a platform, but it accepts none, as without `emulate`
+			return { platform: /** @type {() => App.Platform} */ (emulated_platform) };
+		},
+
 		vite: {
 			plugins: {
 				post: [
@@ -163,7 +171,8 @@ export default function (opts = {}) {
 						name: '@sveltejs/adapter-bun',
 						src: new URL('./src', import.meta.url),
 						input: { 'adapter-index': 'index.js' }
-					})
+					}),
+					dev_plugin(websocket)
 				]
 			}
 		}
